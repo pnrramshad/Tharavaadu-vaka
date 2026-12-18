@@ -314,6 +314,7 @@ input,select,textarea{font-size:16px}
       <button class="btn" onclick="openAddExpenseModal()"><i class="fas fa-plus"></i> Add Expense</button>
       <button class="btn" onclick="openReportModal()"><i class="fas fa-chart-pie"></i> Reports</button>
       <button class="btn danger" onclick="resetValues()"><i class="fas fa-trash"></i> Clear</button>
+      <select id="monthFilter" onchange="renderExpenses();updateReport()" style="min-height:48px;padding:10px;border-radius:10px;background:transparent;color:var(--text-light);border:1px solid rgba(255,255,255,0.06)"><option value="">All months</option></select>
     </div>
 
     <div class="section-title">
@@ -325,8 +326,10 @@ input,select,textarea{font-size:16px}
       <table id="expenseTable">
         <thead>
           <tr>
+            <th>Date / Note</th>
             <th>Payer</th>
             <th>Amount (AED)</th>
+            <th>Status</th>
             <th>Shared Amount</th>
             <th>Shared With</th>
             <th style="text-align:right">Action</th>
@@ -352,6 +355,7 @@ input,select,textarea{font-size:16px}
     <button class="close-btn" onclick="closeRentModal()"><i class="fas fa-times"></i></button>
     <h3>💰 Set Room Rent</h3>
     <input id="rentInput" type="number" placeholder="Enter total rent" style="width:100%; margin-top:10px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
+    <div style="margin-top:12px"><label class="small-muted">Rent paid by</label><div class="checkbox-grid" id="rentPaidGrid"></div></div>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
       <button class="btn ghost" onclick="closeRentModal()"><i class="fas fa-times"></i> Cancel</button>
       <button class="btn" onclick="saveRent()"><i class="fas fa-check"></i> Save</button>
@@ -363,7 +367,7 @@ input,select,textarea{font-size:16px}
 <div class="modal" id="addExpenseModal">
   <div class="modal-content">
     <button class="close-btn" onclick="closeAddExpenseModal()"><i class="fas fa-times"></i></button>
-    <h3>➕ Add Expense</h3>
+    <h3 id="expenseModalTitle">➕ Add Expense</h3>
     <div style="margin-top:10px;">
       <label class="small-muted">Payer</label>
       <select id="expensePayer" style="width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light); margin-top:6px;"></select>
@@ -371,6 +375,14 @@ input,select,textarea{font-size:16px}
     <div style="margin-top:10px;">
       <label class="small-muted">Amount (AED)</label>
       <input type="number" id="expenseAmount" placeholder="Enter amount" style="width:100%; margin-top:6px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
+    </div>
+    <div style="margin-top:10px;">
+      <label class="small-muted">Date</label>
+      <input type="date" id="expenseDate" style="width:100%; margin-top:6px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
+    </div>
+    <div style="margin-top:10px;">
+      <label class="small-muted">Note / Category</label>
+      <input type="text" id="expenseNote" placeholder="Food, electricity, internet..." style="width:100%; margin-top:6px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
     </div>
     <div style="margin-top:10px;">
       <label class="small-muted">Split With</label>
@@ -396,6 +408,9 @@ input,select,textarea{font-size:16px}
         <tbody></tbody>
       </table>
     </div>
+    <h3 style="margin-top:18px">Who should pay whom</h3>
+    <div id="settlementList" class="small-muted" style="margin-top:8px;line-height:1.7"></div>
+    <button class="btn" style="margin-top:14px;width:100%;justify-content:center;min-height:48px" onclick="shareWhatsApp()"><i class="fab fa-whatsapp"></i> Share report on WhatsApp</button>
   </div>
 </div>
 
@@ -404,46 +419,71 @@ const STORAGE_KEY='tharavaaduVaka.v1';
 let members=["Alice","Bob","Charlie"];
 let expenses=[];
 let rentAmount=0;
-function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({members,expenses,rentAmount}));}catch(e){}}
+let rentPaid=[];
+let editingIndex=-1;
+let firstRun=false;
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function today(){return new Date().toISOString().slice(0,10);}
+function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({members,expenses,rentAmount,rentPaid}));}catch(e){}}
 function loadState(){
   try{
-    const d=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw) firstRun=true;
+    const d=JSON.parse(raw||'null');
     if(d){
       if(Array.isArray(d.members)&&d.members.length) members=d.members.filter(Boolean);
       if(Array.isArray(d.expenses)) expenses=d.expenses;
       rentAmount=parseFloat(d.rentAmount)||0;
+      if(Array.isArray(d.rentPaid)) rentPaid=d.rentPaid;
     }
   }catch(e){}
   const rentEl=document.getElementById('rent');
   rentEl.dataset.value=rentAmount;
   rentEl.value=rentAmount?rentAmount.toFixed(2):'';
 }
-function populateMembers(){
+function makeChip(grid,m,checked){
+  let chip=document.createElement('div'); chip.className='split-chip'+(checked?' checked':''); chip.dataset.member=m;
+  let cb=document.createElement('input'); cb.type='checkbox'; cb.checked=checked;
+  chip.appendChild(cb); chip.appendChild(document.createTextNode(m));
+  chip.onclick=()=>{chip.classList.toggle('checked'); cb.checked=!cb.checked;};
+  grid.appendChild(chip);
+}
+function populateMembers(selected){
   const payerSelect=document.getElementById('expensePayer');
   const splitGrid=document.getElementById('splitWithGrid');
   payerSelect.innerHTML=''; splitGrid.innerHTML='';
   members.forEach(m=>{
     let opt=document.createElement('option'); opt.value=m; opt.innerText=m;
     payerSelect.appendChild(opt);
-    let chip=document.createElement('div'); chip.className='split-chip checked'; chip.dataset.member=m;
-    let cb=document.createElement('input'); cb.type='checkbox'; cb.checked=true;
-    chip.appendChild(cb); chip.appendChild(document.createTextNode(m));
-    chip.onclick=()=>{chip.classList.toggle('checked'); cb.checked=!cb.checked;};
-    splitGrid.appendChild(chip);
+    makeChip(splitGrid,m,!selected||selected.includes(m));
   });
 }
-function openRentModal(){document.getElementById('rentModal').classList.add('open');document.getElementById('rentInput').value=rentAmount||'';}
+function populateRentPaid(){
+  const grid=document.getElementById('rentPaidGrid'); grid.innerHTML='';
+  members.forEach(m=>makeChip(grid,m,rentPaid.includes(m)));
+}
+function openRentModal(){populateRentPaid();document.getElementById('rentModal').classList.add('open');document.getElementById('rentInput').value=rentAmount||'';}
 function closeRentModal(){document.getElementById('rentModal').classList.remove('open');}
 function saveRent(){
   let val=parseFloat(document.getElementById('rentInput').value);
   if(isNaN(val)||val<0){showToast('error','Enter valid rent');return;}
   rentAmount=val;
+  rentPaid=Array.from(document.querySelectorAll('#rentPaidGrid .split-chip.checked')).map(c=>c.dataset.member);
   document.getElementById('rent').value=val?val.toFixed(2):'';
   document.getElementById('rent').dataset.value=val;
   saveState(); closeRentModal(); showToast('success','Rent updated'); updateReport();
 }
-function openAddExpenseModal(){populateMembers();document.getElementById('addExpenseModal').classList.add('open');}
+function openAddExpenseModal(){editingIndex=-1;document.getElementById('expenseModalTitle').textContent='➕ Add Expense';populateMembers();document.getElementById('expenseAmount').value='';document.getElementById('expenseNote').value='';document.getElementById('expenseDate').value=today();document.getElementById('addExpenseModal').classList.add('open');}
+function editExpense(i){
+  const e=expenses[i]; if(!e) return; editingIndex=i;
+  document.getElementById('expenseModalTitle').textContent='✏️ Edit Expense';
+  populateMembers(e.sharedWith);
+  document.getElementById('expensePayer').value=e.payer;
+  document.getElementById('expenseAmount').value=e.amount;
+  document.getElementById('expenseNote').value=e.note||'';
+  document.getElementById('expenseDate').value=e.date||today();
+  document.getElementById('addExpenseModal').classList.add('open');
+}
 function closeAddExpenseModal(){document.getElementById('addExpenseModal').classList.remove('open');}
 function saveExpense(){
   let payer=document.getElementById('expensePayer').value;
@@ -451,40 +491,93 @@ function saveExpense(){
   if(!amt||amt<=0){showToast('error','Enter valid amount');return;}
   let checked=Array.from(document.querySelectorAll('#splitWithGrid .split-chip.checked')).map(chip=>chip.dataset.member);
   if(checked.length==0){showToast('error','Select at least one member');return;}
-  expenses.push({payer,amount:amt,sharedWith:checked,perShare:amt/checked.length});
-  saveState(); closeAddExpenseModal(); document.getElementById('expenseAmount').value='';
-  showToast('success','Expense added'); renderExpenses(); updateReport();
+  const data={payer,amount:amt,sharedWith:checked,perShare:amt/checked.length,date:document.getElementById('expenseDate').value||today(),note:document.getElementById('expenseNote').value.trim(),settled:editingIndex>=0?!!expenses[editingIndex].settled:false};
+  if(editingIndex>=0) expenses[editingIndex]=data; else expenses.push(data);
+  saveState(); closeAddExpenseModal();
+  showToast('success',editingIndex>=0?'Expense updated':'Expense added');
+  editingIndex=-1; renderExpenses(); updateReport();
+}
+function selectedMonth(){const el=document.getElementById('monthFilter');return el?el.value:'';}
+function visibleExpenses(){
+  const mf=selectedMonth();
+  return expenses.map((e,i)=>({...e,_i:i})).filter(e=>!mf||String(e.date||'').startsWith(mf));
+}
+function refreshMonthFilter(){
+  const el=document.getElementById('monthFilter'); if(!el) return;
+  const cur=el.value;
+  const months=[...new Set(expenses.map(e=>String(e.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+  el.innerHTML='<option value="">All months</option>'+months.map(m=>`<option value="${m}">${m}</option>`).join('');
+  el.value=months.includes(cur)?cur:'';
 }
 function renderExpenses(){
+  refreshMonthFilter();
   const tbody=document.querySelector('#expenseTable tbody'); tbody.innerHTML='';
-  expenses.forEach((e,i)=>{
+  const list=visibleExpenses();
+  list.forEach(e=>{
     let tr=document.createElement('tr');
-    tr.innerHTML=`<td data-label="Payer">${esc(e.payer)}</td><td data-label="Amount (AED)">${Number(e.amount).toFixed(2)}</td><td data-label="Shared Amount">${Number(e.perShare).toFixed(2)}</td><td data-label="Shared With">${esc(e.sharedWith.join(', '))}</td><td style="text-align:right"><button class="table-btn" onclick="deleteExpense(${i})"><i class="fas fa-trash"></i></button></td>`;
+    tr.innerHTML=`<td data-label="Date / Note">${esc(e.date||'-')}${e.note?'<br>'+esc(e.note):''}</td><td data-label="Payer">${esc(e.payer)}</td><td data-label="Amount (AED)">${Number(e.amount).toFixed(2)}</td><td data-label="Shared Amount">${Number(e.perShare).toFixed(2)}</td><td data-label="Shared With">${esc(e.sharedWith.join(', '))}</td><td data-label="Status">${e.settled?'✅ Paid':'⏳ Unpaid'}</td><td style="text-align:right"><button class="table-btn" title="Mark paid/unpaid" onclick="toggleSettled(${e._i})"><i class="fas fa-check"></i></button><button class="table-btn" title="Edit" onclick="editExpense(${e._i})"><i class="fas fa-pen"></i></button><button class="table-btn" title="Delete" onclick="deleteExpense(${e._i})"><i class="fas fa-trash"></i></button></td>`;
     tbody.appendChild(tr);
   });
-  document.getElementById('expensesCount').innerText=expenses.length+' entries';
+  document.getElementById('expensesCount').innerText=list.length+' entries';
 }
-function deleteExpense(idx){expenses.splice(idx,1);saveState();renderExpenses();updateReport();showToast('success','Deleted');}
+function toggleSettled(i){expenses[i].settled=!expenses[i].settled;saveState();renderExpenses();updateReport();}
+function deleteExpense(idx){if(!confirm('Delete this expense?'))return;expenses.splice(idx,1);saveState();renderExpenses();updateReport();showToast('success','Deleted');}
 function openReportModal(){updateReport();document.getElementById('reportModal').classList.add('open');}
 function closeReportModal(){document.getElementById('reportModal').classList.remove('open');}
-function updateReport(){
-  const tbody=document.querySelector('#reportTable tbody'); if(!tbody) return; tbody.innerHTML='';
+function balances(){
+  const list=visibleExpenses().filter(e=>!e.settled);
   const rentShare=members.length?rentAmount/members.length:0;
-  members.forEach(m=>{
-    let paid=expenses.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0);
-    let share=expenses.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
-    let balance=paid-share-rentShare;
-    let tr=document.createElement('tr');
-    tr.innerHTML=`<td data-label="Member">${esc(m)}</td><td data-label="Total Paid">${paid.toFixed(2)}</td><td data-label="Expense Share">${share.toFixed(2)}</td><td data-label="Rent Share">${rentShare.toFixed(2)}</td><td data-label="Balance">${balance.toFixed(2)}</td>`;
-    tbody.appendChild(tr);
+  return members.map(m=>{
+    let paid=list.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0);
+    let share=list.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
+    let rShare=rentPaid.includes(m)?0:rentShare;
+    return {member:m,paid,share,rentShare:rShare,balance:paid-share-rShare};
   });
 }
+function settlements(){
+  let debtors=balances().filter(b=>b.balance<-0.005).map(b=>({member:b.member,amt:-b.balance}));
+  let creditors=balances().filter(b=>b.balance>0.005).map(b=>({member:b.member,amt:b.balance}));
+  const out=[];
+  debtors.forEach(d=>{
+    creditors.forEach(c=>{
+      if(d.amt<=0.005||c.amt<=0.005) return;
+      const pay=Math.min(d.amt,c.amt);
+      out.push({from:d.member,to:c.member,amt:pay});
+      d.amt-=pay; c.amt-=pay;
+    });
+    if(d.amt>0.005) out.push({from:d.member,to:'Rent / Room fund',amt:d.amt});
+  });
+  return out;
+}
+function updateReport(){
+  const tbody=document.querySelector('#reportTable tbody'); if(!tbody) return; tbody.innerHTML='';
+  balances().forEach(b=>{
+    let tr=document.createElement('tr');
+    tr.innerHTML=`<td data-label="Member">${esc(b.member)}</td><td data-label="Total Paid">${b.paid.toFixed(2)}</td><td data-label="Expense Share">${b.share.toFixed(2)}</td><td data-label="Rent Share">${b.rentShare.toFixed(2)}${rentPaid.includes(b.member)?' ✅':''}</td><td data-label="Balance">${b.balance.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+  const sl=document.getElementById('settlementList');
+  if(sl){
+    const list=settlements();
+    sl.innerHTML=list.length?list.map(x=>`${esc(x.from)} → ${esc(x.to)}: <b>AED ${x.amt.toFixed(2)}</b>`).join('<br>'):'All settled ✅';
+  }
+}
+function shareWhatsApp(){
+  const mf=selectedMonth();
+  let lines=[`🏠 Tharavad Expense Report${mf?' ('+mf+')':''}`,''];
+  balances().forEach(b=>lines.push(`${b.member}: Paid AED ${b.paid.toFixed(2)}, Share AED ${(b.share+b.rentShare).toFixed(2)}, Balance AED ${b.balance.toFixed(2)}`));
+  lines.push('','Who should pay whom:');
+  const list=settlements();
+  if(list.length) list.forEach(x=>lines.push(`${x.from} → ${x.to}: AED ${x.amt.toFixed(2)}`)); else lines.push('All settled ✅');
+  window.open('https://wa.me/?text='+encodeURIComponent(lines.join('\n')),'_blank');
+}
 function openMemberEditor(){
-  let input=prompt('Enter members separated by comma',members.join(','));
+  let input=prompt('Enter real member names separated by comma',members.join(','));
   if(input===null) return;
   let next=[...new Set(input.split(',').map(s=>s.trim()).filter(Boolean))];
   if(!next.length){showToast('error','Enter at least one member');return;}
-  members=next; saveState(); populateMembers(); renderExpenses(); updateReport(); showToast('success','Members updated');
+  members=next; rentPaid=rentPaid.filter(m=>members.includes(m));
+  saveState(); populateMembers(); renderExpenses(); updateReport(); showToast('success','Members updated');
 }
 function showToast(type,msg){
   const toast=document.createElement('div');
@@ -494,13 +587,14 @@ function showToast(type,msg){
 }
 function resetValues(){
   if(!confirm('Clear all expenses and rent?')) return;
-  expenses=[]; rentAmount=0; saveState(); renderExpenses(); updateReport();
+  expenses=[]; rentAmount=0; rentPaid=[]; saveState(); renderExpenses(); updateReport();
   document.getElementById('rent').value=''; document.getElementById('rent').dataset.value=0;
   showToast('error','All cleared');
 }
 function scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});}
 document.getElementById('year').innerText=new Date().getFullYear();
 loadState(); populateMembers(); renderExpenses(); updateReport();
+if(firstRun) setTimeout(openMemberEditor,400);
 </script>
 </body>
 </html>
