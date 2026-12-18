@@ -375,7 +375,7 @@ input,select,textarea{font-size:16px}
     <button class="close-btn" onclick="closeRentModal()"><i class="fas fa-times"></i></button>
     <h3>💰 Set Room Rent</h3>
     <input id="rentInput" type="number" placeholder="Enter total rent" style="width:100%; margin-top:10px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
-    <div style="margin-top:12px"><label class="small-muted">Rent paid by</label><div class="checkbox-grid" id="rentPaidGrid"></div></div>
+    <div style="margin-top:12px"><label class="small-muted">Who paid the total rent?</label><select id="rentPayerSelect" style="width:100%;margin-top:6px;padding:10px;border-radius:8px;background:transparent;color:var(--text-light);border:1px solid rgba(255,255,255,0.06)"></select></div>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
       <button class="btn ghost" onclick="closeRentModal()"><i class="fas fa-times"></i> Cancel</button>
       <button class="btn" onclick="saveRent()"><i class="fas fa-check"></i> Save</button>
@@ -440,11 +440,12 @@ let members=["Alice","Bob","Charlie"];
 let expenses=[];
 let rentAmount=0;
 let rentPaid=[];
+let rentPayer="";
 let editingIndex=-1;
 let firstRun=false;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function today(){return new Date().toISOString().slice(0,10);}
-function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({members,expenses,rentAmount,rentPaid}));}catch(e){}}
+function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({members,expenses,rentAmount,rentPaid,rentPayer}));}catch(e){}}
 function loadState(){
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
@@ -455,6 +456,9 @@ function loadState(){
       if(Array.isArray(d.expenses)) expenses=d.expenses;
       rentAmount=parseFloat(d.rentAmount)||0;
       if(Array.isArray(d.rentPaid)) rentPaid=d.rentPaid;
+      if(typeof d.rentPayer==='string') rentPayer=d.rentPayer;
+      else if(rentPaid.length===1) rentPayer=rentPaid[0];
+      else if(rentPaid.length>1&&rentPaid.length>=members.length) rentPayer='__each__';
     }
   }catch(e){}
   const rentEl=document.getElementById('rent');
@@ -479,8 +483,10 @@ function populateMembers(selected){
   });
 }
 function populateRentPaid(){
-  const grid=document.getElementById('rentPaidGrid'); grid.innerHTML='';
-  members.forEach(m=>makeChip(grid,m,rentPaid.includes(m)));
+  const sel=document.getElementById('rentPayerSelect'); sel.innerHTML='';
+  const opts=[['','Not paid yet'],['__each__','Each paid own share'],...members.map(m=>[m,m+' paid full rent'])];
+  opts.forEach(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);});
+  sel.value=rentPayer||'';
 }
 function openRentModal(){populateRentPaid();document.getElementById('rentModal').classList.add('open');document.getElementById('rentInput').value=rentAmount||'';}
 function closeRentModal(){document.getElementById('rentModal').classList.remove('open');}
@@ -488,7 +494,7 @@ function saveRent(){
   let val=parseFloat(document.getElementById('rentInput').value);
   if(isNaN(val)||val<0){showToast('error','Enter valid rent');return;}
   rentAmount=val;
-  rentPaid=Array.from(document.querySelectorAll('#rentPaidGrid .split-chip.checked')).map(c=>c.dataset.member);
+  rentPayer=document.getElementById('rentPayerSelect').value; rentPaid=rentPayer==='__each__'?[...members]:(rentPayer?[rentPayer]:[]);
   document.getElementById('rent').value=val?val.toFixed(2):'';
   document.getElementById('rent').dataset.value=val;
   saveState(); closeRentModal(); showToast('success','Rent updated'); updateReport();
@@ -548,9 +554,9 @@ function balances(){
   const list=visibleExpenses().filter(e=>!e.settled);
   const rentShare=members.length?rentAmount/members.length:0;
   return members.map(m=>{
-    let paid=list.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0);
+    let paid=list.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0)+(rentPayer===m?rentAmount:0);
     let share=list.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
-    let rShare=rentPaid.includes(m)?0:rentShare;
+    let rShare=rentPayer==='__each__'?0:rentShare;
     return {member:m,paid,share,rentShare:rShare,balance:paid-share-rShare};
   });
 }
@@ -573,7 +579,7 @@ function updateReport(){
   const tbody=document.querySelector('#reportTable tbody'); if(!tbody) return; tbody.innerHTML='';
   balances().forEach(b=>{
     let tr=document.createElement('tr');
-    tr.innerHTML=`<td data-label="Member">${esc(b.member)}</td><td data-label="Total Paid">${b.paid.toFixed(2)}</td><td data-label="Expense Share">${b.share.toFixed(2)}</td><td data-label="Rent Share">${b.rentShare.toFixed(2)}${rentPaid.includes(b.member)?' ✅':''}</td><td data-label="Balance">${b.balance.toFixed(2)}</td>`;
+    tr.innerHTML=`<td data-label="Member">${esc(b.member)}</td><td data-label="Total Paid">${b.paid.toFixed(2)}</td><td data-label="Expense Share">${b.share.toFixed(2)}</td><td data-label="Rent Share">${b.rentShare.toFixed(2)}${rentPayer==='__each__'?' ✅':''}</td><td data-label="Balance">${b.balance.toFixed(2)}</td>`;
     tbody.appendChild(tr);
   });
   const sl=document.getElementById('settlementList');
@@ -596,7 +602,13 @@ function openMemberEditor(){
   if(input===null) return;
   let next=[...new Set(input.split(',').map(s=>s.trim()).filter(Boolean))];
   if(!next.length){showToast('error','Enter at least one member');return;}
+  if(next.length===members.length){
+    const map={}; members.forEach((old,i)=>map[old]=next[i]);
+    expenses.forEach(e=>{e.payer=map[e.payer]||e.payer;e.sharedWith=e.sharedWith.map(x=>map[x]||x);});
+    if(map[rentPayer]) rentPayer=map[rentPayer];
+  }
   members=next; rentPaid=rentPaid.filter(m=>members.includes(m));
+  if(rentPayer&&rentPayer!=='__each__'&&!members.includes(rentPayer)) rentPayer='';
   saveState(); populateMembers(); renderExpenses(); updateReport(); showToast('success','Members updated');
 }
 function showToast(type,msg){
@@ -607,7 +619,7 @@ function showToast(type,msg){
 }
 function resetValues(){
   if(!confirm('Clear all expenses and rent?')) return;
-  expenses=[]; rentAmount=0; rentPaid=[]; saveState(); renderExpenses(); updateReport();
+  expenses=[]; rentAmount=0; rentPaid=[]; rentPayer=''; saveState(); renderExpenses(); updateReport();
   document.getElementById('rent').value=''; document.getElementById('rent').dataset.value=0;
   showToast('error','All cleared');
 }
