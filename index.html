@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Room Expense Tracker -- Dark Elegant</title>
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+:root{
+  --bg-1:#0f2027;
+  --bg-2:#203a43;
+  --bg-3:#2c5364;
+  --glass: rgba(255,255,255,0.04);
+  --glass-2: rgba(255,255,255,0.03);
+  --accent: #00c6ff;
+  --accent-2: #1de9b6;
+  --danger: #ff5252;
+  --text-light: #e6f7ff;
+  --muted: #9fb4bf;
+  --card-radius: 14px;
+  --glass-blur: 8px;
+  --shadow: 0 8px 30px rgba(2,8,16,0.6);
+  --glass-border: rgba(255,255,255,0.06);
+  --success: #7ef0b7;
+}
+
+/* Page background */
+html,body{
+  height:100%;
+  margin:0;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  color:var(--text-light);
+  background: linear-gradient(135deg,var(--bg-1),var(--bg-2) 45%,var(--bg-3));
+  padding:18px;
+  box-sizing:border-box;
+}
+
+/* App container */
+.app {
+  max-width:980px;
+  margin: 10px auto;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+/* Header */
+.header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 16px;
+  border-radius:var(--card-radius);
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--shadow);
+  border: 1px solid var(--glass-border);
+  position: sticky;
+  top: 12px;
+  z-index: 60;
+}
+.header .title {
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+.logo {
+  width:44px;height:44px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  background: linear-gradient(135deg,var(--accent),var(--accent-2));
+  color:#002b34;font-weight:700;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+  font-size:20px;
+}
+.header h1{font-size:18px;margin:0;color:var(--text-light);letter-spacing:0.2px;}
+.header .nav { display:flex; gap:8px; align-items:center; }
+.icon-btn { background:transparent;border:0;color:var(--muted); padding:8px;border-radius:10px;cursor:pointer; display:inline-flex;align-items:center;gap:8px; transition: all .16s ease; }
+.icon-btn:hover { transform: translateY(-3px); color:var(--accent); box-shadow: 0 6px 18px rgba(0,198,255,0.06); }
+.icon-btn.primary { color: var(--accent); }
+
+/* Container */
+.container {
+  background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+  border-radius: var(--card-radius);
+  padding:18px;
+  box-shadow: var(--shadow);
+  border:1px solid var(--glass-border);
+}
+
+/* Controls */
+.controls {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.controls input[type="number"], .controls input[type="text"]{
+  min-width:150px;
+  max-width:260px;
+  flex:1 1 220px;
+  background: transparent;
+  border:1px solid rgba(255,255,255,0.06);
+  color:var(--text-light);
+  padding:10px 12px;border-radius:10px;
+  outline:none;
+  transition: box-shadow .15s ease, transform .12s ease;
+}
+.controls input::placeholder{ color: rgba(255,255,255,0.38); }
+.controls input:focus{ box-shadow: 0 6px 20px rgba(0,198,255,0.07); transform: translateY(-2px); border-color: var(--accent); }
+
+/* Buttons */
+.btn {
+  background: linear-gradient(90deg,var(--accent),var(--accent-2));
+  color:#002b34;border:0;padding:10px 12px;border-radius:10px;
+  font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+  transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+}
+.btn:hover{ transform: translateY(-3px); box-shadow: 0 10px 24px rgba(2,198,255,0.08); }
+.btn.ghost { background: transparent; color: var(--muted); border:1px solid rgba(255,255,255,0.04); }
+.btn.danger { background: linear-gradient(90deg,#ff6b6b,#ff5252); color: white; }
+
+/* Table */
+.section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.section-title h2 { margin:0; font-size:16px; color:var(--text-light); }
+.small-muted { color:var(--muted); font-size:13px; }
+.table-wrap {
+  overflow:auto;
+  max-height:360px;
+  border-radius:10px;
+  padding:8px;
+  border:1px solid rgba(255,255,255,0.03);
+  background: linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+}
+table {
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0 8px;
+  min-width:600px;
+  color:var(--text-light);
+}
+thead th {
+  position: sticky;
+  top:0;
+  z-index:10;
+  text-align:left;
+  padding:10px 12px;
+  font-weight:700;
+  font-size:13px;
+  color:var(--text-light);
+  background: linear-gradient(180deg, rgba(2,8,16,0.6), rgba(2,8,16,0.8));
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  backdrop-filter: blur(6px);
+}
+tbody td {
+  padding:12px;
+  font-size:14px;
+  vertical-align:middle;
+  background: transparent;
+}
+tbody tr {
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+  border-radius:8px;
+  display:table-row;
+}
+tbody tr td:first-child { border-top-left-radius:8px; border-bottom-left-radius:8px; }
+tbody tr td:last-child { border-top-right-radius:8px; border-bottom-right-radius:8px; }
+tbody tr:nth-child(odd) td { background: rgba(255,255,255,0.03); }
+tbody tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+tbody tr:hover td { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(2,8,16,0.6); }
+
+/* Action buttons */
+.table-btn { background:transparent;border:0;color:var(--muted); padding:8px;border-radius:8px;cursor:pointer; transition: all .12s ease; }
+.table-btn:hover { color: var(--danger); transform: translateY(-2px); }
+
+/* Modal */
+.modal {
+  display:none; position:fixed; inset:0;
+  background: linear-gradient(180deg, rgba(2,8,16,0.6), rgba(2,8,16,0.6));
+  backdrop-filter: blur(4px);
+  align-items:center; justify-content:center;
+  z-index:120;
+  padding:18px;
+}
+.modal.open { display:flex; animation: modalIn .28s cubic-bezier(.2,.9,.3,1); }
+@keyframes modalIn {
+  from { opacity:0; transform: translateY(10px) scale(.995); }
+  to { opacity:1; transform: translateY(0) scale(1); }
+}
+.modal-content {
+  width:100%; max-width:520px; border-radius:12px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+  border:1px solid rgba(255,255,255,0.04);
+  padding:16px; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+  position:relative;
+}
+
+/* Close button */
+.close-btn { position:absolute; right:12px; top:12px; border:0; padding:8px; border-radius:8px; cursor:pointer; background: rgba(255,255,255,0.02); color: var(--muted); }
+.close-btn:hover { color: white; transform: scale(1.06); background: rgba(255,255,255,0.03); }
+
+/* Checkbox grid */
+.checkbox-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px,1fr));
+  gap:8px; margin-top:8px;
+}
+.split-chip {
+  display:flex; align-items:center; justify-content:center;
+  padding:8px 12px; border-radius:999px; cursor:pointer;
+  background: rgba(255,255,255,0.02); color:var(--text-light);
+  transition: all .18s ease; border:1px solid rgba(255,255,255,0.02);
+}
+.split-chip input { display:none; }
+.split-chip.checked { background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:#002b34; box-shadow: 0 8px 26px rgba(2,198,255,0.06); transform: translateY(-3px); }
+
+/* Floating Add button */
+#quickAddBtn { position: fixed; right:18px; bottom:18px; width:62px; height:62px; border-radius:50%; border:0; display:flex; align-items:center; justify-content:center; font-size:22px; cursor:pointer; background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:#002b34; box-shadow: 0 12px 38px rgba(2,198,255,0.12); z-index:80; }
+#quickAddBtn:hover { transform: translateY(-4px); }
+
+/* Toast */
+.toast-wrap { position: fixed; right:18px; top:18px; z-index:200; display:flex; flex-direction:column; gap:10px; }
+.toast { min-width:220px; padding:10px 14px; border-radius:10px; color:#002b34; font-weight:700; display:flex; gap:10px; align-items:center; box-shadow: 0 10px 30px rgba(2,8,16,0.48); border: 1px solid rgba(255,255,255,0.04); background: linear-gradient(90deg,var(--success), #d7ffd8); opacity:0; transform: translateY(-8px) scale(.995); animation: toastIn .28s cubic-bezier(.22,.9,.3,1) forwards; }
+.toast.error { background: linear-gradient(90deg,#ffb2b2,#ff8686); color: #2b0b0b; }
+@keyframes toastIn { to { opacity:1; transform: translateY(0) scale(1); } }
+
+/* Footer */
+.footer { text-align:center; color:var(--muted); font-size:13px; padding:8px 4px; }
+
+/* Responsive */
+@media (max-width:720px){ .header { padding:10px; } .controls { gap:8px; } .table-wrap { max-height:280px; } table { min-width:480px; } .modal-content { max-width:92%; padding:14px; } #quickAddBtn { width:56px; height:56px; font-size:20px; right:14px; bottom:14px; } }
+@media (max-width:460px){ .controls { flex-direction:column; align-items:stretch; } .header { gap:8px; } .logo { width:40px;height:40px;font-size:18px; } table { min-width:420px; font-size:13px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="title">
+      <div class="logo">RT</div>
+      <div>
+        <h1>Room Expense Tracker</h1>
+        <div class="small-muted">Dark Elegant • Tharavad</div>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="icon-btn" onclick="scrollToTop()" title="Home"><i class="fas fa-home"></i></button>
+      <button class="icon-btn" onclick="openAddExpenseModal()" title="Add Expense"><i class="fas fa-plus"></i></button>
+      <button class="icon-btn" onclick="openReportModal()" title="Reports"><i class="fas fa-chart-pie"></i></button>
+      <button class="icon-btn" onclick="openMemberEditor()" title="Members"><i class="fas fa-users"></i></button>
+    </div>
+  </div>
+
+  <!-- Container -->
+  <div class="container">
+    <div class="section-title">
+      <h2>🏠 Overview</h2>
+      <div class="small-muted">Manage shared expenses & rent</div>
+    </div>
+
+    <div class="controls">
+      <input id="rent" type="text" placeholder="Total Room Rent (AED)" readonly>
+      <button class="btn" onclick="openRentModal()"><i class="fas fa-dollar-sign"></i> Setup Rent</button>
+      <button class="btn ghost" onclick="openMemberEditor()"><i class="fas fa-users"></i> Members</button>
+      <button class="btn" onclick="openAddExpenseModal()"><i class="fas fa-plus"></i> Add Expense</button>
+      <button class="btn" onclick="openReportModal()"><i class="fas fa-chart-pie"></i> Reports</button>
+      <button class="btn danger" onclick="resetValues()"><i class="fas fa-trash"></i> Clear</button>
+    </div>
+
+    <div class="section-title">
+      <h2>Expenses</h2>
+      <div class="small-muted" id="expensesCount">0 entries</div>
+    </div>
+
+    <div class="table-wrap" id="expenseWrap">
+      <table id="expenseTable">
+        <thead>
+          <tr>
+            <th>Payer</th>
+            <th>Amount (AED)</th>
+            <th>Shared Amount</th>
+            <th>Shared With</th>
+            <th style="text-align:right">Action</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">Room Expense Tracker • Tharavad • © <span id="year"></span></div>
+</div>
+
+<!-- Floating Add -->
+<button id="quickAddBtn" onclick="openAddExpenseModal()" title="Quick add"><i class="fas fa-plus"></i></button>
+
+<!-- Toast -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- Rent Modal -->
+<div class="modal" id="rentModal">
+  <div class="modal-content">
+    <button class="close-btn" onclick="closeRentModal()"><i class="fas fa-times"></i></button>
+    <h3>💰 Set Room Rent</h3>
+    <input id="rentInput" type="number" placeholder="Enter total rent" style="width:100%; margin-top:10px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="btn ghost" onclick="closeRentModal()"><i class="fas fa-times"></i> Cancel</button>
+      <button class="btn" onclick="saveRent()"><i class="fas fa-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal" id="addExpenseModal">
+  <div class="modal-content">
+    <button class="close-btn" onclick="closeAddExpenseModal()"><i class="fas fa-times"></i></button>
+    <h3>➕ Add Expense</h3>
+    <div style="margin-top:10px;">
+      <label class="small-muted">Payer</label>
+      <select id="expensePayer" style="width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light); margin-top:6px;"></select>
+    </div>
+    <div style="margin-top:10px;">
+      <label class="small-muted">Amount (AED)</label>
+      <input type="number" id="expenseAmount" placeholder="Enter amount" style="width:100%; margin-top:6px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text-light);">
+    </div>
+    <div style="margin-top:10px;">
+      <label class="small-muted">Split With</label>
+      <div class="checkbox-grid" id="splitWithGrid"></div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+      <button class="btn ghost" onclick="closeAddExpenseModal()"><i class="fas fa-times"></i> Cancel</button>
+      <button class="btn" onclick="saveExpense()"><i class="fas fa-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal" id="reportModal">
+  <div class="modal-content">
+    <button class="close-btn" onclick="closeReportModal()"><i class="fas fa-times"></i></button>
+    <h3>📊 Expense Report</h3>
+    <div class="table-wrap" style="max-height:300px; margin-top:12px;">
+      <table id="reportTable">
+        <thead>
+          <tr><th>Member</th><th>Total Paid</th><th>Expense Share</th><th>Rent Share</th><th>Balance</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY='tharavaaduVaka.v1';
+let members=["Alice","Bob","Charlie"];
+let expenses=[];
+let rentAmount=0;
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({members,expenses,rentAmount}));}catch(e){}}
+function loadState(){
+  try{
+    const d=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+    if(d){
+      if(Array.isArray(d.members)&&d.members.length) members=d.members.filter(Boolean);
+      if(Array.isArray(d.expenses)) expenses=d.expenses;
+      rentAmount=parseFloat(d.rentAmount)||0;
+    }
+  }catch(e){}
+  const rentEl=document.getElementById('rent');
+  rentEl.dataset.value=rentAmount;
+  rentEl.value=rentAmount?rentAmount.toFixed(2):'';
+}
+function populateMembers(){
+  const payerSelect=document.getElementById('expensePayer');
+  const splitGrid=document.getElementById('splitWithGrid');
+  payerSelect.innerHTML=''; splitGrid.innerHTML='';
+  members.forEach(m=>{
+    let opt=document.createElement('option'); opt.value=m; opt.innerText=m;
+    payerSelect.appendChild(opt);
+    let chip=document.createElement('div'); chip.className='split-chip checked'; chip.dataset.member=m;
+    let cb=document.createElement('input'); cb.type='checkbox'; cb.checked=true;
+    chip.appendChild(cb); chip.appendChild(document.createTextNode(m));
+    chip.onclick=()=>{chip.classList.toggle('checked'); cb.checked=!cb.checked;};
+    splitGrid.appendChild(chip);
+  });
+}
+function openRentModal(){document.getElementById('rentModal').classList.add('open');document.getElementById('rentInput').value=rentAmount||'';}
+function closeRentModal(){document.getElementById('rentModal').classList.remove('open');}
+function saveRent(){
+  let val=parseFloat(document.getElementById('rentInput').value);
+  if(isNaN(val)||val<0){showToast('error','Enter valid rent');return;}
+  rentAmount=val;
+  document.getElementById('rent').value=val?val.toFixed(2):'';
+  document.getElementById('rent').dataset.value=val;
+  saveState(); closeRentModal(); showToast('success','Rent updated'); updateReport();
+}
+function openAddExpenseModal(){populateMembers();document.getElementById('addExpenseModal').classList.add('open');}
+function closeAddExpenseModal(){document.getElementById('addExpenseModal').classList.remove('open');}
+function saveExpense(){
+  let payer=document.getElementById('expensePayer').value;
+  let amt=parseFloat(document.getElementById('expenseAmount').value);
+  if(!amt||amt<=0){showToast('error','Enter valid amount');return;}
+  let checked=Array.from(document.querySelectorAll('#splitWithGrid .split-chip.checked')).map(chip=>chip.dataset.member);
+  if(checked.length==0){showToast('error','Select at least one member');return;}
+  expenses.push({payer,amount:amt,sharedWith:checked,perShare:amt/checked.length});
+  saveState(); closeAddExpenseModal(); document.getElementById('expenseAmount').value='';
+  showToast('success','Expense added'); renderExpenses(); updateReport();
+}
+function renderExpenses(){
+  const tbody=document.querySelector('#expenseTable tbody'); tbody.innerHTML='';
+  expenses.forEach((e,i)=>{
+    let tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(e.payer)}</td><td>${Number(e.amount).toFixed(2)}</td><td>${Number(e.perShare).toFixed(2)}</td><td>${esc(e.sharedWith.join(', '))}</td><td style="text-align:right"><button class="table-btn" onclick="deleteExpense(${i})"><i class="fas fa-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('expensesCount').innerText=expenses.length+' entries';
+}
+function deleteExpense(idx){expenses.splice(idx,1);saveState();renderExpenses();updateReport();showToast('success','Deleted');}
+function openReportModal(){updateReport();document.getElementById('reportModal').classList.add('open');}
+function closeReportModal(){document.getElementById('reportModal').classList.remove('open');}
+function updateReport(){
+  const tbody=document.querySelector('#reportTable tbody'); if(!tbody) return; tbody.innerHTML='';
+  const rentShare=members.length?rentAmount/members.length:0;
+  members.forEach(m=>{
+    let paid=expenses.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0);
+    let share=expenses.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
+    let balance=paid-share-rentShare;
+    let tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(m)}</td><td>${paid.toFixed(2)}</td><td>${share.toFixed(2)}</td><td>${rentShare.toFixed(2)}</td><td>${balance.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+function openMemberEditor(){
+  let input=prompt('Enter members separated by comma',members.join(','));
+  if(input===null) return;
+  let next=[...new Set(input.split(',').map(s=>s.trim()).filter(Boolean))];
+  if(!next.length){showToast('error','Enter at least one member');return;}
+  members=next; saveState(); populateMembers(); renderExpenses(); updateReport(); showToast('success','Members updated');
+}
+function showToast(type,msg){
+  const toast=document.createElement('div');
+  toast.className='toast '+(type||''); toast.textContent=msg;
+  document.getElementById('toastWrap').appendChild(toast);
+  setTimeout(()=>toast.remove(),2800);
+}
+function resetValues(){
+  if(!confirm('Clear all expenses and rent?')) return;
+  expenses=[]; rentAmount=0; saveState(); renderExpenses(); updateReport();
+  document.getElementById('rent').value=''; document.getElementById('rent').dataset.value=0;
+  showToast('error','All cleared');
+}
+function scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});}
+document.getElementById('year').innerText=new Date().getFullYear();
+loadState(); populateMembers(); renderExpenses(); updateReport();
+</script>
+</body>
+</html>
