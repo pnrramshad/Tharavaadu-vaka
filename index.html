@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>Room Expense Tracker -- Dark Elegant</title>
 
 <!-- Font Awesome -->
@@ -234,6 +234,51 @@ tbody tr:hover td { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(2,
 /* Responsive */
 @media (max-width:720px){ .header { padding:10px; } .controls { gap:8px; } .table-wrap { max-height:280px; } table { min-width:480px; } .modal-content { max-width:92%; padding:14px; } #quickAddBtn { width:56px; height:56px; font-size:20px; right:14px; bottom:14px; } }
 @media (max-width:460px){ .controls { flex-direction:column; align-items:stretch; } .header { gap:8px; } .logo { width:40px;height:40px;font-size:18px; } table { min-width:420px; font-size:13px; } }
+
+/* Mobile compatibility */
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+img,table,input,select,button{max-width:100%}
+input,select,textarea{font-size:16px}
+@media (max-width:720px){
+  body{padding:10px;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .app{gap:12px;margin:0 auto}
+  .header{top:8px;padding:10px;flex-wrap:wrap}
+  .header .title{min-width:0;flex:1}
+  .header h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .header .nav{width:100%;justify-content:space-between}
+  .icon-btn{min-width:44px;min-height:44px;justify-content:center}
+  .container{padding:14px 12px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .controls input{grid-column:1/-1;min-width:0;max-width:none;width:100%;min-height:48px}
+  .controls .btn{min-height:48px;justify-content:center;padding:10px 8px}
+  .section-title{align-items:flex-start}
+  .table-wrap{max-height:none;overflow:visible;padding:0;border:0;background:transparent}
+  table{min-width:0;width:100%;border-spacing:0}
+  thead{display:none}
+  tbody,tr,td{display:block;width:100%}
+  tbody tr{margin:0 0 10px;padding:8px 12px;border:1px solid rgba(255,255,255,0.06);border-radius:12px;background:rgba(255,255,255,0.03)}
+  tbody td{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0;text-align:right;word-break:break-word;background:transparent!important}
+  tbody td::before{content:attr(data-label);font-weight:700;font-size:12px;color:var(--muted);text-align:left;flex:0 0 42%}
+  tbody td:last-child{justify-content:flex-end}
+  tbody td:last-child::before{content:""}
+  .table-btn{min-width:44px;min-height:44px}
+  .modal{padding:0;align-items:flex-end}
+  .modal-content{max-width:100%;width:100%;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+  .modal-content input,.modal-content select{min-height:48px}
+  .modal-content .btn{min-height:48px;flex:1;justify-content:center}
+  .close-btn{min-width:44px;min-height:44px}
+  .checkbox-grid{grid-template-columns:1fr 1fr}
+  .split-chip{min-height:48px;text-align:center;word-break:break-word}
+  #quickAddBtn{width:56px;height:56px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  .toast-wrap{left:12px;right:12px;top:calc(12px + env(safe-area-inset-top))}
+  .toast{min-width:0;width:100%}
+}
+@media (max-width:380px){
+  .controls{grid-template-columns:1fr}
+  .checkbox-grid{grid-template-columns:1fr}
+  .logo{width:38px;height:38px}
+}
 </style>
 </head>
 <body>
@@ -414,7 +459,7 @@ function renderExpenses(){
   const tbody=document.querySelector('#expenseTable tbody'); tbody.innerHTML='';
   expenses.forEach((e,i)=>{
     let tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(e.payer)}</td><td>${Number(e.amount).toFixed(2)}</td><td>${Number(e.perShare).toFixed(2)}</td><td>${esc(e.sharedWith.join(', '))}</td><td style="text-align:right"><button class="table-btn" onclick="deleteExpense(${i})"><i class="fas fa-trash"></i></button></td>`;
+    tr.innerHTML=`<td data-label="Payer">${esc(e.payer)}</td><td data-label="Amount (AED)">${Number(e.amount).toFixed(2)}</td><td data-label="Shared Amount">${Number(e.perShare).toFixed(2)}</td><td data-label="Shared With">${esc(e.sharedWith.join(', '))}</td><td style="text-align:right"><button class="table-btn" onclick="deleteExpense(${i})"><i class="fas fa-trash"></i></button></td>`;
     tbody.appendChild(tr);
   });
   document.getElementById('expensesCount').innerText=expenses.length+' entries';
@@ -430,7 +475,7 @@ function updateReport(){
     let share=expenses.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
     let balance=paid-share-rentShare;
     let tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(m)}</td><td>${paid.toFixed(2)}</td><td>${share.toFixed(2)}</td><td>${rentShare.toFixed(2)}</td><td>${balance.toFixed(2)}</td>`;
+    tr.innerHTML=`<td data-label="Member">${esc(m)}</td><td data-label="Total Paid">${paid.toFixed(2)}</td><td data-label="Expense Share">${share.toFixed(2)}</td><td data-label="Rent Share">${rentShare.toFixed(2)}</td><td data-label="Balance">${balance.toFixed(2)}</td>`;
     tbody.appendChild(tr);
   });
 }
