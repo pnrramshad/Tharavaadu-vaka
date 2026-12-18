@@ -337,6 +337,7 @@ input,select,textarea{font-size:16px}
       <select id="monthFilter" onchange="renderExpenses();updateReport()" style="min-height:48px;padding:10px;border-radius:10px;background:transparent;color:var(--text-light);border:1px solid rgba(255,255,255,0.06)"><option value="">All months</option></select>
     </div>
 
+    <div id="rentSummary" class="small-muted" style="order:1;margin:4px 0 10px;line-height:1.6"></div>
     <div class="section-title">
       <h2>Expenses</h2>
       <div class="small-muted" id="expensesCount">0 entries</div>
@@ -554,9 +555,9 @@ function balances(){
   const list=visibleExpenses().filter(e=>!e.settled);
   const rentShare=members.length?rentAmount/members.length:0;
   return members.map(m=>{
-    let paid=list.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0)+(rentPayer===m?rentAmount:0);
+    let paid=list.filter(e=>e.payer==m).reduce((a,b)=>a+Number(b.amount),0)+(rentPayer===m?rentAmount:(rentPayer==='__each__'?rentShare:0));
     let share=list.filter(e=>e.sharedWith.includes(m)).reduce((a,b)=>a+Number(b.perShare),0);
-    let rShare=rentPayer==='__each__'?0:rentShare;
+    let rShare=rentShare;
     return {member:m,paid,share,rentShare:rShare,balance:paid-share-rShare};
   });
 }
@@ -576,6 +577,12 @@ function settlements(){
   return out;
 }
 function updateReport(){
+  const rs=document.getElementById('rentSummary');
+  if(rs){
+    const per=members.length?rentAmount/members.length:0;
+    const who=rentPayer==='__each__'?'Each paid own share':(rentPayer?rentPayer+' paid full rent':'Not paid yet');
+    rs.innerHTML=rentAmount?`🏠 Rent: <b>AED ${rentAmount.toFixed(2)}</b> &nbsp;|&nbsp; Per head: <b>AED ${per.toFixed(2)}</b> &nbsp;|&nbsp; ${esc(who)}`:'🏠 Rent not set — tap Setup Rent';
+  }
   const tbody=document.querySelector('#reportTable tbody'); if(!tbody) return; tbody.innerHTML='';
   balances().forEach(b=>{
     let tr=document.createElement('tr');
